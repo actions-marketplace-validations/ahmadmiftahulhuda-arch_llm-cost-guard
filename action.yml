@@ -1,0 +1,68 @@
+name: "LLM Cost Guard"
+description: "Detect leaked AI API keys, unbounded LLM loops, missing token/timeout caps, and model cost spikes in PRs."
+author: "llm-cost-guard"
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  path:
+    description: "Directory or file path to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Minimum severity to fail CI: critical, high, medium, low, none"
+    required: false
+    default: "high"
+  format:
+    description: "Output format: text, json, markdown, sarif"
+    required: false
+    default: "markdown"
+  diff-base:
+    description: "Optional git base ref (e.g. origin/main) to detect model cost upgrades in PR diffs"
+    required: false
+    default: ""
+  output-file:
+    description: "Optional path to write report output (useful for SARIF upload)"
+    required: false
+    default: ""
+
+outputs:
+  findings-count:
+    description: "Total number of findings detected"
+    value: ${{ steps.run.outputs.findings_count }}
+  exit-code:
+    description: "Exit code returned by llm-cost-guard"
+    value: ${{ steps.run.outputs.exit_code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Run LLM Cost Guard
+      id: run
+      shell: bash
+      run: |
+        export PYTHONPATH="${{ github.action_path }}/src:${PYTHONPATH:-}"
+        ARGS=("scan" "${{ inputs.path }}" "--fail-on" "${{ inputs.fail-on }}" "--format" "${{ inputs.format }}")
+        if [ -n "${{ inputs.output-file }}" ]; then
+          ARGS+=("--output" "${{ inputs.output-file }}")
+        fi
+
+        set +e
+        python -m llm_cost_guard "${ARGS[@]}"
+        CODE=$?
+        set -e
+
+        if [ -n "${{ inputs.diff-base }}" ]; then
+          echo ""
+          echo "### PR Model & Cost Diff Check (${{ inputs.diff-base }}..HEAD)"
+          python -m llm_cost_guard diff --base "${{ inputs.diff-base }}" --format "${{ inputs.format }}" --fail-on "${{ inputs.fail-on }}" || CODE=$?
+        fi
+
+        echo "exit_code=${CODE}" >> "$GITHUB_OUTPUT"
+        exit "${CODE}"

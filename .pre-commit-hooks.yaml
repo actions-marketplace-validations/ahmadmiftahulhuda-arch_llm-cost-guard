@@ -1,0 +1,7 @@
+- id: llm-cost-guard
+  name: LLM Cost Guard
+  description: Scan for leaked AI API keys, runaway LLM loops, and missing token/timeout caps.
+  entry: llm-cost-guard scan . --fail-on high
+  language: python
+  pass_filenames: false
+  always_run: true

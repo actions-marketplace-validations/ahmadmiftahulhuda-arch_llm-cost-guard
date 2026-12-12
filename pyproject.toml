@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-cost-guard"
+version = "0.1.0"
+description = "Zero-dependency static analyzer, CLI, and GitHub Action to catch leaked AI API keys, runaway LLM loops, and hidden token cost spikes in Python and JS/TS."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "ahmadmiftahulhuda-arch" }
+]
+keywords = ["llm", "ai", "security", "finops", "github-action", "static-analysis", "cost-guard"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance"
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard"
+Repository = "https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard"
+Issues = "https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/issues"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6.0"
+]
+
+[project.scripts]
+llm-cost-guard = "llm_cost_guard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
