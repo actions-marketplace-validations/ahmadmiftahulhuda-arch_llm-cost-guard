@@ -1,10 +1,13 @@
 # LLM Cost Guard
 
 [![CI](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ahmadmiftahulhuda-arch/llm-cost-guard)](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
 **Zero-dependency static analyzer, CLI, and GitHub Action to catch leaked AI API keys, runaway LLM loops, missing token/timeout caps, and unexpected model cost spikes before they hit production.**
+
+![LLM Cost Guard Terminal Demo](./assets/demo-terminal.svg)
 
 ## Why This Exists
 
@@ -20,10 +23,13 @@ AI coding tools make it easy to ship LLM features fast, which also makes it easy
 
 ## Quickstart
 
-### 1. Install
+### 1. Install or Run Instantly
 
 ```bash
-# Install directly from GitHub with pipx (recommended) or pip
+# Run zero-install with uvx directly from GitHub
+uvx --from git+https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard llm-cost-guard scan .
+
+# Or install globally with pipx (recommended)
 pipx install git+https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard.git
 
 # Or once published to PyPI:

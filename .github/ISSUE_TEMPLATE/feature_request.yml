@@ -1,0 +1,19 @@
+name: Feature Request / New Rule
+description: Propose a new guardrail rule, SDK support, or model pricing entry
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Cost Risk
+      description: What AI secret leak or runaway LLM cost scenario should be caught?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: Describe the expected rule behavior, language/SDK, or model pricing entry.
+    validations:
+      required: true

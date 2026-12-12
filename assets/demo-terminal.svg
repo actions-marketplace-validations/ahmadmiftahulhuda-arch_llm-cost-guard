@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="390" viewBox="0 0 880 390" role="img" aria-label="LLM Cost Guard Terminal Demo">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; rx: 10; }
+      .bar { fill: #161b22; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .title { fill: #8b949e; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; }
+      .cmd { fill: #e6edf3; font-weight: 600; }
+      .crit { fill: #ff7b72; font-weight: 700; }
+      .high { fill: #ffa657; font-weight: 700; }
+      .med { fill: #d29922; font-weight: 700; }
+      .text { fill: #c9d1d9; }
+      .muted { fill: #8b949e; }
+      .ok { fill: #7ee787; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="880" height="390" rx="10" stroke="#30363d" stroke-width="1"/>
+  <path d="M10 0 H870 A10 10 0 0 1 880 10 V34 H0 V10 A10 10 0 0 1 10 0 Z" class="bar"/>
+  <circle cx="22" cy="17" r="6" fill="#ff5f56"/>
+  <circle cx="42" cy="17" r="6" fill="#ffbd2e"/>
+  <circle cx="62" cy="17" r="6" fill="#27c93f"/>
+  <text x="440" y="21" text-anchor="middle" class="title">llm-cost-guard scan examples/ --fail-on high</text>
+
+  <text x="22" y="64" class="mono cmd">$ llm-cost-guard scan examples/ --fail-on high</text>
+
+  <text x="22" y="96" class="mono crit">[CRITICAL]</text>
+  <text x="114" y="96" class="mono text">LCG001 risky_agent.py:6 - Hardcoded OpenAI Project Key (sk-pro...Q7r8)</text>
+  <text x="114" y="114" class="mono muted">Fix: Load via os.environ / process.env and rotate the exposed key.</text>
+
+  <text x="22" y="142" class="mono high">[HIGH    ]</text>
+  <text x="114" y="142" class="mono text">LCG005 risky_agent.py:9 - LLM client max_retries=12 exceeds safe limit (5)</text>
+
+  <text x="22" y="168" class="mono high">[HIGH    ]</text>
+  <text x="114" y="168" class="mono text">LCG002 risky_agent.py:16 - LLM API call inside loop without budget guard</text>
+
+  <text x="22" y="194" class="mono high">[HIGH    ]</text>
+  <text x="114" y="194" class="mono text">LCG006 risky_agent.py:16 - Flagship model `claude-opus-4` (~$15/1M in, $75/1M out)</text>
+
+  <text x="22" y="220" class="mono high">[HIGH    ]</text>
+  <text x="114" y="220" class="mono text">LCG002 risky_client.ts:13 - LLM API call inside JS/TS loop or array iteration</text>
+
+  <text x="22" y="246" class="mono high">[HIGH    ]</text>
+  <text x="114" y="246" class="mono text">LCG006 risky_client.ts:13 - Flagship model `o3-pro` (~$20/1M in, $80/1M out)</text>
+
+  <text x="22" y="272" class="mono med">[MEDIUM  ]</text>
+  <text x="114" y="272" class="mono text">LCG004 risky_agent.py:9 - Client `OpenAI` initialized without explicit timeout</text>
+
+  <text x="22" y="298" class="mono med">[MEDIUM  ]</text>
+  <text x="114" y="298" class="mono text">LCG003 risky_client.ts:13 - Call omits maxTokens / max_tokens / maxOutputTokens</text>
+
+  <text x="22" y="334" class="mono text">Scanned 2 file(s): 10 finding(s) (critical=1, high=5, medium=4). Exit code: 1</text>
+  <text x="22" y="362" class="mono ok">$ llm-cost-guard diff --base origin/main --head HEAD  # catches PR model upgrades</text>
+</svg>

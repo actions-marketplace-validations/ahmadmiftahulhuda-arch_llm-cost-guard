@@ -1,0 +1,27 @@
+name: Bug Report / False Positive
+description: Report a scanner bug, crash, or false positive finding
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug or unexpected false positive.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Snippet
+      description: Paste a minimal Python/JS/TS snippet (never paste real API keys).
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version & OS
+      placeholder: "e.g. llm-cost-guard 0.1.0, Python 3.12, Ubuntu"
+    validations:
+      required: true
