@@ -39,29 +39,67 @@ runs:
   using: "composite"
   steps:
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
       with:
         python-version: "3.12"
 
     - name: Run LLM Cost Guard
       id: run
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_DIFF_BASE: ${{ inputs.diff-base }}
+        INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
       run: |
-        export PYTHONPATH="${{ github.action_path }}/src:${PYTHONPATH:-}"
-        ARGS=("scan" "${{ inputs.path }}" "--fail-on" "${{ inputs.fail-on }}" "--format" "${{ inputs.format }}")
-        if [ -n "${{ inputs.output-file }}" ]; then
-          ARGS+=("--output" "${{ inputs.output-file }}")
+        set -euo pipefail
+        case "$INPUT_FAIL_ON" in
+          critical|high|medium|low|none) ;;
+          *)
+            echo "Invalid fail-on value: $INPUT_FAIL_ON" >&2
+            exit 2
+            ;;
+        esac
+        case "$INPUT_FORMAT" in
+          text|json|markdown|sarif) ;;
+          *)
+            echo "Invalid format value: $INPUT_FORMAT" >&2
+            exit 2
+            ;;
+        esac
+        if [[ "$INPUT_PATH" == -* ]]; then
+          echo "Invalid path (cannot start with '-'): $INPUT_PATH" >&2
+          exit 2
         fi
+        if [[ -n "$INPUT_DIFF_BASE" && "$INPUT_DIFF_BASE" == -* ]]; then
+          echo "Invalid diff-base (cannot start with '-'): $INPUT_DIFF_BASE" >&2
+          exit 2
+        fi
+
+        export PYTHONPATH="${ACTION_PATH}/src:${PYTHONPATH:-}"
+        ARGS=("scan" "--fail-on" "$INPUT_FAIL_ON" "--format" "$INPUT_FORMAT")
+        if [ -n "$INPUT_OUTPUT_FILE" ]; then
+          ARGS+=("--output" "$INPUT_OUTPUT_FILE")
+        fi
+        ARGS+=("--" "$INPUT_PATH")
 
         set +e
         python -m llm_cost_guard "${ARGS[@]}"
         CODE=$?
         set -e
 
-        if [ -n "${{ inputs.diff-base }}" ]; then
+        if [ -n "$INPUT_DIFF_BASE" ]; then
           echo ""
-          echo "### PR Model & Cost Diff Check (${{ inputs.diff-base }}..HEAD)"
-          python -m llm_cost_guard diff --base "${{ inputs.diff-base }}" --format "${{ inputs.format }}" --fail-on "${{ inputs.fail-on }}" || CODE=$?
+          printf '### PR Model & Cost Diff Check (%s..HEAD)\n' "$INPUT_DIFF_BASE"
+          set +e
+          python -m llm_cost_guard diff --base "$INPUT_DIFF_BASE" --format "$INPUT_FORMAT" --fail-on "$INPUT_FAIL_ON"
+          DIFF_CODE=$?
+          set -e
+          if [ "$CODE" -eq 0 ] && [ "$DIFF_CODE" -ne 0 ]; then
+            CODE="$DIFF_CODE"
+          fi
         fi
 
         echo "exit_code=${CODE}" >> "$GITHUB_OUTPUT"

@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
+
+MAX_FILE_BYTES = 1_000_000
+MAX_LINE_LENGTH = 10_000
 
 DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
     {
@@ -58,6 +62,8 @@ class GuardConfig:
     disabled_rules: set[str] = field(default_factory=set)
     flag_flagship_models: bool = True
     max_allowed_retries: int = 5
+    max_file_bytes: int = MAX_FILE_BYTES
+    max_line_length: int = MAX_LINE_LENGTH
 
     @classmethod
     def load(cls, root: Path) -> GuardConfig:
@@ -78,6 +84,10 @@ class GuardConfig:
                         cfg.flag_flagship_models = bool(raw["flag_flagship_models"])
                     if "max_allowed_retries" in raw:
                         cfg.max_allowed_retries = int(raw["max_allowed_retries"])
+                    if "max_file_bytes" in raw:
+                        cfg.max_file_bytes = max(1, int(raw["max_file_bytes"]))
+                    if "max_line_length" in raw:
+                        cfg.max_line_length = max(1, int(raw["max_line_length"]))
                 break
         return cfg
 
@@ -96,20 +106,53 @@ def is_line_suppressed(lines: list[str], line_no: int, rule_id: str) -> bool:
 
 
 def iter_target_files(target: Path, cfg: GuardConfig) -> list[Path]:
-    """Collect scannable files under `target` while pruning ignored directories."""
-    if target.is_file():
-        return [target]
-    if not target.exists():
+    """Collect scannable files under `target` safely without following symlinks."""
+    if target.is_symlink() or not target.exists():
         return []
 
+    if target.is_file():
+        if target.name in cfg.ignore_files:
+            return []
+        try:
+            if target.lstat().st_size > cfg.max_file_bytes:
+                return []
+        except OSError:
+            return []
+        return [target]
+
+    if not target.is_dir():
+        return []
+
+    resolved_root = target.resolve()
     files: list[Path] = []
-    for path in target.rglob("*"):
-        if not path.is_file():
-            continue
-        if any(part in cfg.ignore_dirs for part in path.parts):
-            continue
-        if path.name in cfg.ignore_files:
-            continue
-        if path.name.startswith(".env") or path.suffix.lower() in DEFAULT_SCANNABLE_EXTENSIONS:
-            files.append(path)
+    for root_str, dirnames, filenames in os.walk(target, followlinks=False):
+        root_path = Path(root_str)
+        pruned_dirs: list[str] = []
+        for dirname in dirnames:
+            if dirname in cfg.ignore_dirs:
+                continue
+            dir_path = root_path / dirname
+            if dir_path.is_symlink():
+                continue
+            pruned_dirs.append(dirname)
+        dirnames[:] = pruned_dirs
+
+        for name in filenames:
+            if name in cfg.ignore_files:
+                continue
+            file_path = root_path / name
+            if file_path.is_symlink():
+                continue
+            if not (
+                name.startswith(".env") or file_path.suffix.lower() in DEFAULT_SCANNABLE_EXTENSIONS
+            ):
+                continue
+            try:
+                if not file_path.resolve().is_relative_to(resolved_root):
+                    continue
+                if file_path.lstat().st_size > cfg.max_file_bytes:
+                    continue
+            except OSError:
+                continue
+            files.append(file_path)
     return sorted(files)

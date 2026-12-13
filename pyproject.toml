@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-cost-guard-cli"
-version = "0.1.1"
+version = "0.1.2"
 description = "Zero-dependency static analyzer, CLI, and GitHub Action to catch leaked AI API keys, runaway LLM loops, and hidden token cost spikes in Python and JS/TS."
 readme = "README.md"
 requires-python = ">=3.10"

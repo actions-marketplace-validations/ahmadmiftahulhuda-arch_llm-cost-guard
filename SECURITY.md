@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| `0.1.x` / `@v1` | Yes |
+| `0.1.2+` / `@v1` | Yes |
+| `<= 0.1.1` | No (upgrade to `0.1.2+`) |
 
 ## Reporting a Vulnerability
 

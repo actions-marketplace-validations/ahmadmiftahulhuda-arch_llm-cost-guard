@@ -9,16 +9,16 @@ from ..models import lookup_model
 from ..rules import Finding, Severity
 
 JS_LLM_CALL_RE = re.compile(
-    r"""(?:\bchat\.completions\.create|\bresponses\.create|\bmessages\.create|\bgenerateContent|\bgenerateText|\bstreamText|\bgenerateObject)\s*\("""
+    r"""(?:\bchat\.completions\.create|\bresponses\.create|\bmessages\.create|\bgenerateContent|\bgenerateText|\bstreamText|\bgenerateObject)\s{0,16}\("""
 )
 
 JS_CLIENT_INIT_RE = re.compile(
-    r"""\bnew\s+(?:OpenAI|Anthropic|GoogleGenAI|GoogleGenerativeAI)\s*\("""
+    r"""\bnew\s{1,16}(?:OpenAI|Anthropic|GoogleGenAI|GoogleGenerativeAI)\s{0,16}\("""
 )
 
-JS_LOOP_START_RE = re.compile(r"""\b(?:for|while)\s*\(|\.(?:map|forEach|flatMap)\s*\(""")
+JS_LOOP_START_RE = re.compile(r"""\b(?:for|while)\s{0,16}\(|\.(?:map|forEach|flatMap)\s{0,16}\(""")
 
-JS_MODEL_PROP_RE = re.compile(r"""\bmodel\s*:\s*["'`]([A-Za-z0-9._-]+)["'`]""")
+JS_MODEL_PROP_RE = re.compile(r"""\bmodel\s{0,16}:\s{0,16}["'`]([A-Za-z0-9._-]{1,128})["'`]""")
 
 JS_MAX_TOKENS_RE = re.compile(
     r"""\b(?:max_tokens|max_completion_tokens|max_output_tokens|maxTokens|maxOutputTokens)\b"""
@@ -50,7 +50,7 @@ def _extract_call_window(lines: list[str], start_idx: int, max_lines: int = 18) 
 def scan_jsts_source(file_path: str, content: str, cfg: GuardConfig) -> list[Finding]:
     """Scan JS/TS source for LLM loop/cost/timeout/model issues."""
     findings: list[Finding] = []
-    lines = content.splitlines()
+    lines = [line[: cfg.max_line_length] for line in content.splitlines()]
 
     brace_depth = 0
     loop_depths: list[int] = []

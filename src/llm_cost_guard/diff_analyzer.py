@@ -9,11 +9,22 @@ from pathlib import Path
 from .config import GuardConfig
 from .models import lookup_model
 from .rules import Finding, Severity
-from .scanners.secrets import scan_secrets
+from .scanners.secrets import redact_secrets_in_text, scan_secrets
 
+MAX_DIFF_BYTES = 20_000_000
+GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/@{}~^+-]{1,255}$")
 DIFF_FILE_RE = re.compile(r"^\+\+\+\s+b/(.+)$")
 DIFF_HUNK_RE = re.compile(r"^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@")
-MODEL_LITERAL_RE = re.compile(r"""["'`]([a-zA-Z0-9._-]+)["'`]""")
+MODEL_LITERAL_RE = re.compile(r"""["'`]([a-zA-Z0-9._-]{1,128})["'`]""")
+
+
+def _validate_ref(ref: str) -> str:
+    """Validate a git ref to prevent flag injection and malformed refspecs."""
+    if not ref or ref.startswith("-") or ref.startswith(":"):
+        raise ValueError(f"Invalid git ref: {ref!r}")
+    if ".." in ref or "\x00" in ref or not GIT_REF_RE.fullmatch(ref):
+        raise ValueError(f"Invalid git ref: {ref!r}")
+    return ref
 
 
 def parse_unified_diff(diff_text: str, cfg: GuardConfig) -> list[Finding]:
@@ -64,6 +75,7 @@ def parse_unified_diff(diff_text: str, cfg: GuardConfig) -> list[Finding]:
                 )
 
     for raw_line in diff_text.splitlines():
+        raw_line = raw_line[: cfg.max_line_length]
         file_match = DIFF_FILE_RE.match(raw_line)
         if file_match:
             _flush_hunk_models()
@@ -100,7 +112,8 @@ def parse_unified_diff(diff_text: str, cfg: GuardConfig) -> list[Finding]:
                 )
             for m in MODEL_LITERAL_RE.finditer(added_text):
                 if lookup_model(m.group(1)):
-                    added_models.append((current_line, m.group(1), added_text.strip()[:120]))
+                    safe_snippet = redact_secrets_in_text(added_text.strip())[:120]
+                    added_models.append((current_line, m.group(1), safe_snippet))
             current_line += 1
         elif not raw_line.startswith("\\"):
             current_line += 1
@@ -111,10 +124,27 @@ def parse_unified_diff(diff_text: str, cfg: GuardConfig) -> list[Finding]:
 
 def run_git_diff(repo_path: Path, base: str, head: str = "HEAD") -> str:
     """Execute `git diff --unified=3 <base>..<head>` safely."""
-    cmd = ["git", "-C", str(repo_path), "diff", "--unified=3", f"{base}..{head}"]
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    safe_base = _validate_ref(base)
+    safe_head = _validate_ref(head)
+    cmd = [
+        "git",
+        "-C",
+        str(repo_path),
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--unified=3",
+        f"{safe_base}..{safe_head}",
+        "--",
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=60)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("git diff timed out after 60s") from exc
     if proc.returncode != 0:
         raise RuntimeError(
             proc.stderr.strip() or f"git diff failed with exit code {proc.returncode}"
         )
+    if len(proc.stdout.encode("utf-8", errors="ignore")) > MAX_DIFF_BYTES:
+        raise RuntimeError(f"git diff output exceeds {MAX_DIFF_BYTES} bytes limit")
     return proc.stdout

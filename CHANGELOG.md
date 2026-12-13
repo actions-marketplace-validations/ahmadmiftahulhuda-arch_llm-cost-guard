@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-13
+
+### Security
+- Fixed raw secret exposure in `LCG001` `Finding.snippet` (and `diff_analyzer` model-upgrade snippets) by redacting matched tokens before building snippets, plus defense-in-depth redaction in all `reporters.py` outputs (text, JSON, Markdown, SARIF).
+- Added symlink traversal protection and file size limits (`max_file_bytes = 1_000_000`) in `iter_target_files` and `scan_path`.
+- Added line length bounds (`max_line_length = 10_000`), regex repeat upper bounds, and 20 MB diff output / 60s subprocess timeout caps to mitigate ReDoS and memory exhaustion.
+- Validated git refs in `diff_analyzer.run_git_diff` with `--no-ext-diff`, `--no-textconv`, and `--` separator to prevent git flag injection.
+- Hardened `action.yml`, `.github/workflows/ci.yml`, and `.github/workflows/release.yml` by eliminating `${{ ... }}` interpolation in `run:` blocks, pinning third-party actions to full 40-character commit SHAs, setting `persist-credentials: false`, and enforcing least-privilege `permissions: contents: read`.
+
 ## [0.1.1] - 2026-12-13
 
 ### Changed

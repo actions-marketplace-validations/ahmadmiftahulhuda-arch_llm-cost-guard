@@ -8,6 +8,17 @@ from typing import Any
 
 from . import __version__
 from .rules import RULES, Finding, Severity
+from .scanners.secrets import redact_secrets_in_text
+
+
+def _safe_snippet(finding: Finding) -> str:
+    """Defense-in-depth redaction so raw secrets never reach report outputs."""
+    return redact_secrets_in_text(finding.snippet)
+
+
+def _safe_message(finding: Finding) -> str:
+    """Defense-in-depth redaction for finding messages across all formats."""
+    return redact_secrets_in_text(finding.message)
 
 
 def _sarif_level(severity: Severity) -> str:
@@ -26,7 +37,7 @@ def format_text(findings: list[Finding], scanned_files: int) -> str:
     lines: list[str] = []
     for f in findings:
         loc = f"{f.file_path}:{f.line}"
-        lines.append(f"[{f.severity.value.upper():8}] {f.rule_id} {loc} - {f.message}")
+        lines.append(f"[{f.severity.value.upper():8}] {f.rule_id} {loc} - {_safe_message(f)}")
         if f.suggestion:
             lines.append(f"           Fix: {f.suggestion}")
 
@@ -48,7 +59,14 @@ def format_json(findings: list[Finding], scanned_files: int) -> str:
         "scanned_files": scanned_files,
         "total_findings": len(findings),
         "counts_by_severity": {k: counts.get(k, 0) for k in ("critical", "high", "medium", "low")},
-        "findings": [f.to_dict() for f in findings],
+        "findings": [
+            {
+                **f.to_dict(),
+                "message": _safe_message(f),
+                "snippet": _safe_snippet(f),
+            }
+            for f in findings
+        ],
     }
     return json.dumps(payload, indent=2)
 
@@ -71,7 +89,7 @@ def format_markdown(findings: list[Finding], scanned_files: int) -> str:
     )
     rows: list[str] = []
     for f in findings:
-        safe_msg = f.message.replace("|", "\\|")
+        safe_msg = _safe_message(f).replace("|", "\\|")
         rows.append(
             f"| **{f.severity.value.upper()}** | `{f.rule_id}` "
             f"| `{f.file_path}:{f.line}` | {safe_msg} |"
@@ -95,7 +113,7 @@ def format_sarif(findings: list[Finding]) -> str:
         {
             "ruleId": f.rule_id,
             "level": _sarif_level(f.severity),
-            "message": {"text": f"{f.message} {f.suggestion}".strip()},
+            "message": {"text": f"{_safe_message(f)} {f.suggestion}".strip()},
             "locations": [
                 {
                     "physicalLocation": {

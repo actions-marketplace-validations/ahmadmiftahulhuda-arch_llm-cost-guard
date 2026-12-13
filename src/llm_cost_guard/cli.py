@@ -34,6 +34,8 @@ def scan_path(target: Path, cfg: GuardConfig) -> tuple[list[Finding], int]:
 
     for file_path in files:
         try:
+            if file_path.is_symlink() or file_path.lstat().st_size > cfg.max_file_bytes:
+                continue
             content = file_path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
@@ -42,12 +44,13 @@ def scan_path(target: Path, cfg: GuardConfig) -> tuple[list[Finding], int]:
         except ValueError:
             rel = str(file_path)
 
-        findings.extend(scan_secrets(rel, content, cfg))
+        bounded_content = "\n".join(line[: cfg.max_line_length] for line in content.splitlines())
+        findings.extend(scan_secrets(rel, bounded_content, cfg))
         suffix = file_path.suffix.lower()
         if suffix == ".py":
             findings.extend(scan_python_source(rel, content, cfg))
         elif suffix in JSTS_SUFFIXES:
-            findings.extend(scan_jsts_source(rel, content, cfg))
+            findings.extend(scan_jsts_source(rel, bounded_content, cfg))
 
     findings.sort(key=lambda f: (-f.severity.rank, f.file_path, f.line, f.rule_id))
     return findings, len(files)
@@ -92,7 +95,7 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     cfg = GuardConfig.load(repo)
     try:
         diff_text = run_git_diff(repo, args.base, args.head)
-    except RuntimeError as exc:
+    except (RuntimeError, ValueError) as exc:
         print(f"Error running git diff: {exc}", file=sys.stderr)
         return 2
 
