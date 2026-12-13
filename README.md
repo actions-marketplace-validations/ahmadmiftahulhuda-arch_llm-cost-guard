@@ -1,6 +1,7 @@
 # LLM Cost Guard
 
 [![CI](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/llm-cost-guard-cli)](https://pypi.org/project/llm-cost-guard-cli/)
 [![Release](https://img.shields.io/github/v/release/ahmadmiftahulhuda-arch/llm-cost-guard)](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -26,16 +27,14 @@ AI coding tools make it easy to ship LLM features fast, which also makes it easy
 ### 1. Install or Run Instantly
 
 ```bash
-# Run zero-install with uvx directly from GitHub
-uvx --from git+https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard llm-cost-guard scan .
+# Run zero-install with uvx from PyPI
+uvx --from llm-cost-guard-cli llm-cost-guard scan .
 
-# Or install globally with pipx (recommended)
-pipx install git+https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard.git
+# Or install globally with pipx / pip
+pipx install llm-cost-guard-cli
+pip install llm-cost-guard-cli
 
-# Or once published to PyPI:
-pip install llm-cost-guard
-
-# Or from local source:
+# Or directly from GitHub source:
 pip install -e .
 ```
 
