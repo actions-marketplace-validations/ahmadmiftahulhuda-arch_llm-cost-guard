@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/logo/logo.svg" alt="LLM Cost Guard" width="96" />
+</p>
+
 # LLM Cost Guard
 
 [![CI](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadmiftahulhuda-arch/llm-cost-guard/actions/workflows/ci.yml)

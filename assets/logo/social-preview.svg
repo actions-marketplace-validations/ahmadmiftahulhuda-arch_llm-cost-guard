@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title">
+  <title id="title">LLM Cost Guard Social Preview</title>
+  <rect width="1280" height="640" fill="#0B1120"/>
+  <g id="symbol" transform="translate(140, 176) scale(1.125)">
+    <path fill="#F97316" fill-rule="evenodd" d="M128 20 L216 44 V128 C216 184 178 218 128 238 C78 218 40 184 40 128 V44 Z M128 38 L200 58 V126 C200 174 168 203 128 220 C88 203 56 174 56 126 V58 Z"/>
+    <path fill="none" stroke="#F97316" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M62 174 L106 130 L122 146 L176 92"/>
+    <path fill="#F97316" d="M188 80 L152 84 L184 116 Z"/>
+  </g>
+  <g id="wordmark">
+    <text x="460" y="310" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="-2" fill="#F8FAFC">llm-cost-guard</text>
+    <text x="462" y="382" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="500" fill="#94A3B8">Catch leaked AI keys, runaway LLM loops, and token cost spikes.</text>
+    <rect x="462" y="424" width="240" height="6" rx="3" fill="#F97316"/>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 160" width="760" height="160" role="img" aria-labelledby="title">
+  <title id="title">LLM Cost Guard Horizontal Lockup (Dark)</title>
+  <rect x="2" y="2" width="756" height="156" rx="18" fill="#0B1120" stroke="#334155" stroke-width="2"/>
+  <g id="symbol" transform="translate(36, 20) scale(0.47)">
+    <path fill="#F97316" fill-rule="evenodd" d="M128 20 L216 44 V128 C216 184 178 218 128 238 C78 218 40 184 40 128 V44 Z M128 38 L200 57.3 V126 C200 174 168 203 128 220 C88 203 56 174 56 126 V57.3 Z"/>
+    <path fill="none" stroke="#F97316" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M62 174 L106 130 L122 146 L176 92"/>
+    <path fill="#F97316" d="M188 80 L152 84 L184 116 Z"/>
+  </g>
+  <g id="wordmark">
+    <text x="190" y="99" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="-1.5" fill="#F8FAFC">llm-cost-guard</text>
+  </g>
+</svg>

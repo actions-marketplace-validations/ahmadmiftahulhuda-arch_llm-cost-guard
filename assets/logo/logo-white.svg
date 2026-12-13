@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">LLM Cost Guard Logo (White)</title>
+  <g id="symbol">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M128 20 L216 44 V128 C216 184 178 218 128 238 C78 218 40 184 40 128 V44 Z M128 38 L200 57.3 V126 C200 174 168 203 128 220 C88 203 56 174 56 126 V57.3 Z"/>
+    <path fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M62 174 L106 130 L122 146 L176 92"/>
+    <path fill="#FFFFFF" d="M188 80 L152 84 L184 116 Z"/>
+  </g>
+</svg>
