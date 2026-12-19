@@ -122,6 +122,33 @@ def parse_unified_diff(diff_text: str, cfg: GuardConfig) -> list[Finding]:
     return findings
 
 
+DEFAULT_BASE_CANDIDATES: tuple[str, ...] = (
+    "origin/main",
+    "origin/master",
+    "main",
+    "master",
+    "HEAD~1",
+)
+
+
+def detect_default_base_ref(repo_path: Path) -> str:
+    """Return the first existing git ref from common base branch candidates."""
+    for candidate in DEFAULT_BASE_CANDIDATES:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(repo_path), "rev-parse", "--verify", "--quiet", candidate],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            if proc.returncode == 0:
+                return candidate
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    return "origin/main"
+
+
 def run_git_diff(repo_path: Path, base: str, head: str = "HEAD") -> str:
     """Execute `git diff --unified=3 <base>..<head>` safely."""
     safe_base = _validate_ref(base)
