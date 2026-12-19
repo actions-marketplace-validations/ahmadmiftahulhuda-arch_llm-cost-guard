@@ -3,18 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
+import shlex
 import sys
 from pathlib import Path
 
 from . import __version__
 from .config import GuardConfig, iter_target_files
-from .diff_analyzer import parse_unified_diff, run_git_diff
+from .diff_analyzer import detect_default_base_ref, parse_unified_diff, run_git_diff
 from .models import MODEL_CATALOG
 from .reporters import render_report
 from .rules import Finding, Severity
 from .scanners import scan_jsts_source, scan_python_source, scan_secrets
+from .ui import (
+    BOLD,
+    CYAN,
+    DIM,
+    GREEN,
+    ORANGE,
+    YELLOW,
+    paint,
+    render_banner,
+    render_models_table,
+    supports_color,
+)
 
 JSTS_SUFFIXES: frozenset[str] = frozenset({".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"})
 
@@ -76,7 +90,8 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 
     cfg = GuardConfig.load(target if target.is_dir() else target.parent)
     findings, count = scan_path(target, cfg)
-    output = render_report(findings, count, args.format)
+    use_color = False if args.output else supports_color()
+    output = render_report(findings, count, args.format, color=use_color)
 
     if args.output:
         Path(args.output).write_text(output + "\n", encoding="utf-8")
@@ -93,15 +108,20 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 def _cmd_diff(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     cfg = GuardConfig.load(repo)
+    base = args.base if args.base is not None else detect_default_base_ref(repo)
     try:
-        diff_text = run_git_diff(repo, args.base, args.head)
+        diff_text = run_git_diff(repo, base, args.head)
     except (RuntimeError, ValueError) as exc:
         print(f"Error running git diff: {exc}", file=sys.stderr)
         return 2
 
     findings = parse_unified_diff(diff_text, cfg)
+    use_color = False if args.output else supports_color()
     output = render_report(
-        findings, scanned_files=len({f.file_path for f in findings}), fmt=args.format
+        findings,
+        scanned_files=len({f.file_path for f in findings}),
+        fmt=args.format,
+        color=use_color,
     )
     if args.output:
         Path(args.output).write_text(output + "\n", encoding="utf-8")
@@ -113,13 +133,8 @@ def _cmd_diff(args: argparse.Namespace) -> int:
 
 
 def _cmd_models() -> int:
-    print("Model                     Provider    Tier       Input/1M   Output/1M  Blended/1M")
-    print("-" * 82)
-    for m in sorted(MODEL_CATALOG.values(), key=lambda x: (x.provider, x.blended_per_1m)):
-        print(
-            f"{m.name:<25} {m.provider:<11} {m.tier:<10} "
-            f"${m.input_per_1m:<9.3f} ${m.output_per_1m:<9.3f} ${m.blended_per_1m:.4f}"
-        )
+    models = sorted(MODEL_CATALOG.values(), key=lambda x: (x.provider, x.blended_per_1m))
+    print(render_models_table(models, color=supports_color()))
     return 0
 
 
@@ -140,13 +155,89 @@ def _cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+_WORKFLOW_TEMPLATE = """name: LLM Cost Guard
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ahmadmiftahulhuda-arch/llm-cost-guard@v1
+        with:
+          path: "."
+          fail-on: "high"
+          format: "markdown"
+"""
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    root = Path(args.path).resolve()
+    if not root.exists():
+        print(f"Error: path not found: {args.path}", file=sys.stderr)
+        return 2
+
+    color = supports_color()
+    ok_mark = paint("[OK]", BOLD, GREEN, color=color)
+    warn_mark = paint("[--]", BOLD, YELLOW, color=color)
+
+    cfg = GuardConfig.load(root)
+    files = iter_target_files(root, cfg)
+    cfg_file = root / ".llm-cost-guard.json"
+    is_git = (root / ".git").exists()
+    workflows_dir = root / ".github" / "workflows"
+    has_ci = workflows_dir.is_dir() and any(
+        "llm-cost-guard" in p.read_text(encoding="utf-8", errors="ignore")
+        for p in workflows_dir.glob("*.y*ml")
+    )
+
+    print(render_banner(__version__, f"Doctor: {root}", color=color))
+    print(f"  {ok_mark} Scannable files : {len(files)} file(s)")
+    if is_git:
+        base_ref = detect_default_base_ref(root)
+        print(f"  {ok_mark} Git repository  : detected (default diff base: {base_ref})")
+    else:
+        print(f"  {warn_mark} Git repository  : not detected")
+
+    if cfg_file.is_file():
+        print(f"  {ok_mark} Config file     : {cfg_file.name}")
+    else:
+        print(f"  {warn_mark} Config file     : missing (run 'lcg init' or 'lcg doctor --setup')")
+
+    if has_ci:
+        print(f"  {ok_mark} GitHub Action   : configured in .github/workflows/")
+    else:
+        print(f"  {warn_mark} GitHub Action   : not found (use 'lcg doctor --setup' to add)")
+
+    if args.setup:
+        if not cfg_file.exists():
+            _cmd_init(argparse.Namespace(path=str(root), force=False))
+        if not has_ci:
+            workflows_dir.mkdir(parents=True, exist_ok=True)
+            wf_path = workflows_dir / "llm-cost-guard.yml"
+            wf_path.write_text(_WORKFLOW_TEMPLATE, encoding="utf-8")
+            print(f"Created {wf_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="llm-cost-guard",
         description="Static analyzer for AI API key leaks and LLM cost/loop guardrails.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
 
     scan_p = sub.add_parser(
         "scan", help="Scan a file or repository for secrets and LLM cost risks."
@@ -172,7 +263,11 @@ def build_parser() -> argparse.ArgumentParser:
         "diff", help="Analyze git diff for model cost upgrades and new secrets."
     )
     diff_p.add_argument("--repo", default=".", help="Git repository path (default: .)")
-    diff_p.add_argument("--base", default="origin/main", help="Base git ref (default: origin/main)")
+    diff_p.add_argument(
+        "--base",
+        default=None,
+        help="Base git ref (auto-detects origin/main, origin/master, main, master, HEAD~1)",
+    )
     diff_p.add_argument("--head", default="HEAD", help="Head git ref (default: HEAD)")
     diff_p.add_argument(
         "--format",
@@ -194,12 +289,20 @@ def build_parser() -> argparse.ArgumentParser:
     init_p.add_argument("path", nargs="?", default=".", help="Target directory")
     init_p.add_argument("--force", action="store_true", help="Overwrite existing config")
 
+    doc_p = sub.add_parser(
+        "doctor", help="Check repository setup and optionally scaffold config/CI."
+    )
+    doc_p.add_argument("path", nargs="?", default=".", help="Target directory (default: .)")
+    doc_p.add_argument(
+        "--setup",
+        action="store_true",
+        help="Create missing .llm-cost-guard.json and .github/workflows/llm-cost-guard.yml",
+    )
+
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
+def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "scan":
         return _cmd_scan(args)
     if args.command == "diff":
@@ -208,7 +311,116 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_models()
     if args.command == "init":
         return _cmd_init(args)
+    if args.command == "doctor":
+        return _cmd_doctor(args)
     return 2
+
+
+def _print_interactive_menu(color: bool) -> None:
+    items = [
+        ("1", "/scan .", "Scan current directory"),
+        ("2", "/scan <path>", "Scan a specific file or directory"),
+        ("3", "/diff", "Analyze git diff (auto-detect base)"),
+        ("4", "/models", "View LLM model pricing table"),
+        ("5", "/init", "Create .llm-cost-guard.json config"),
+        ("6", "/doctor", "Check repo & CI workflow readiness"),
+    ]
+    print()
+    for key, cmd, desc in items:
+        k = paint(f"[{key}]", BOLD, ORANGE, color=color)
+        c = paint(f"{cmd:<14}", CYAN, color=color)
+        d = paint(desc, DIM, color=color)
+        print(f"  {k} {c} {d}")
+    hint = 'Type 1-6, /command (e.g. "/scan examples"), "/clear", "/help", or "/exit".'
+    print(f"\n  {paint(hint, DIM, color=color)}\n")
+
+
+_KNOWN_COMMANDS = ("scan", "diff", "models", "init", "doctor", "clear", "help", "exit")
+
+
+def _interactive_shell(parser: argparse.ArgumentParser) -> int:
+    color = supports_color()
+    print(render_banner(__version__, f"Workspace: {Path.cwd()}", color=color))
+    _print_interactive_menu(color)
+    prompt = f"{paint('lcg', BOLD, ORANGE, color=color)} {paint('>', DIM, color=color)} "
+
+    while True:
+        try:
+            raw = input(prompt).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not raw:
+            continue
+        lowered = raw.lower()
+        if lowered in {"exit", "quit", "q", "/exit", "/quit", "/q"}:
+            return 0
+        if lowered in {"help", "?", "/help"}:
+            _print_interactive_menu(color)
+            continue
+        if lowered in {"clear", "cls", "/clear"}:
+            if color:
+                print("\x1b[2J\x1b[H", end="")
+            print(render_banner(__version__, f"Workspace: {Path.cwd()}", color=color))
+            continue
+
+        tokens: list[str]
+        if raw == "1":
+            tokens = ["scan", "."]
+        elif raw == "2":
+            try:
+                target = input("  Path to scan [.]: ").strip() or "."
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            tokens = ["scan", target]
+        elif raw == "3":
+            try:
+                base = input("  Base git ref [auto]: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            tokens = ["diff", "--base", base] if base else ["diff"]
+        elif raw == "4":
+            tokens = ["models"]
+        elif raw == "5":
+            tokens = ["init"]
+        elif raw == "6":
+            tokens = ["doctor"]
+        else:
+            try:
+                tokens = shlex.split(raw)
+            except ValueError as exc:
+                print(f"Parse error: {exc}", file=sys.stderr)
+                continue
+            if tokens and tokens[0].startswith("/"):
+                tokens[0] = tokens[0][1:]
+            if tokens and tokens[0] not in _KNOWN_COMMANDS and not tokens[0].startswith("-"):
+                matches = difflib.get_close_matches(tokens[0], _KNOWN_COMMANDS, n=2)
+                hint = f" Did you mean: {', '.join('/' + m for m in matches)}?" if matches else ""
+                print(f"Unknown command: {tokens[0]}.{hint}", file=sys.stderr)
+                continue
+
+        try:
+            args = parser.parse_args(tokens)
+        except SystemExit:
+            continue
+        if args.command is None:
+            _print_interactive_menu(color)
+            continue
+        _dispatch(args)
+        print()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        if argv is None and sys.stdin.isatty() and sys.stdout.isatty():
+            return _interactive_shell(parser)
+        parser.print_help(sys.stderr)
+        return 2
+    return _dispatch(args)
 
 
 if __name__ == "__main__":

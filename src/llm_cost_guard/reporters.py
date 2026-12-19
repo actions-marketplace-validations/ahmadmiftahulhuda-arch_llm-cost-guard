@@ -9,6 +9,7 @@ from typing import Any
 from . import __version__
 from .rules import RULES, Finding, Severity
 from .scanners.secrets import redact_secrets_in_text
+from .ui import render_findings_text
 
 
 def _safe_snippet(finding: Finding) -> str:
@@ -29,25 +30,9 @@ def _sarif_level(severity: Severity) -> str:
     return "note"
 
 
-def format_text(findings: list[Finding], scanned_files: int) -> str:
+def format_text(findings: list[Finding], scanned_files: int, color: bool = False) -> str:
     """Format findings as a readable CLI summary."""
-    if not findings:
-        return f"OK: 0 issues found across {scanned_files} file(s)."
-
-    lines: list[str] = []
-    for f in findings:
-        loc = f"{f.file_path}:{f.line}"
-        lines.append(f"[{f.severity.value.upper():8}] {f.rule_id} {loc} - {_safe_message(f)}")
-        if f.suggestion:
-            lines.append(f"           Fix: {f.suggestion}")
-
-    counts = Counter(f.severity.value for f in findings)
-    summary = ", ".join(
-        f"{k}={counts[k]}" for k in ("critical", "high", "medium", "low") if counts[k]
-    )
-    lines.append("")
-    lines.append(f"Scanned {scanned_files} file(s): {len(findings)} finding(s) ({summary}).")
-    return "\n".join(lines)
+    return render_findings_text(findings, scanned_files, version=__version__, color=color)
 
 
 def format_json(findings: list[Finding], scanned_files: int) -> str:
@@ -144,7 +129,9 @@ def format_sarif(findings: list[Finding]) -> str:
     return json.dumps(sarif, indent=2)
 
 
-def render_report(findings: list[Finding], scanned_files: int, fmt: str) -> str:
+def render_report(
+    findings: list[Finding], scanned_files: int, fmt: str, color: bool = False
+) -> str:
     """Dispatch output rendering by format name."""
     if fmt == "json":
         return format_json(findings, scanned_files)
@@ -152,4 +139,4 @@ def render_report(findings: list[Finding], scanned_files: int, fmt: str) -> str:
         return format_markdown(findings, scanned_files)
     if fmt == "sarif":
         return format_sarif(findings)
-    return format_text(findings, scanned_files)
+    return format_text(findings, scanned_files, color=color)

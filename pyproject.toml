@@ -41,6 +41,7 @@ dev = [
 
 [project.scripts]
 llm-cost-guard = "llm_cost_guard.cli:main"
+lcg = "llm_cost_guard.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
